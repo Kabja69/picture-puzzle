@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#12291f">
+  <title>Tabletop Jigsaw: calm jigsaw puzzles in your browser</title>
+  <meta name="description" content="A calm jigsaw puzzle game with hand-coded pictures. Play 16 to 64 pieces, or turn your own photo into a puzzle. Free, no sign-up.">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+
+  <!-- The card shown when the link is shared. These need full addresses. -->
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Tabletop Jigsaw">
+  <meta property="og:description" content="A calm jigsaw puzzle game with hand-coded pictures. Play 16 to 64 pieces, or turn your own photo into a puzzle. Free, no sign-up.">
+  <meta property="og:url" content="https://kabja69.github.io/picture-puzzle/">
+  <meta property="og:image" content="https://kabja69.github.io/picture-puzzle/social-preview.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A nearly finished jigsaw of hot air balloons on a wooden table, with three loose pieces">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- All icons are drawn once here and reused with <use href="#icon-...">. -->
+  <svg hidden aria-hidden="true">
+    <symbol id="icon-picture" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="M3.5 17l5-4.5 3.5 3 4-4.5 4.5 5"/></symbol>
+    <symbol id="icon-pause" viewBox="0 0 24 24"><path d="M9 5.5v13M15 5.5v13"/></symbol>
+    <symbol id="icon-menu" viewBox="0 0 24 24"><path d="M4.5 7h15M4.5 12h15M4.5 17h15"/></symbol>
+    <symbol id="icon-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="icon-edges" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 9h1.5M13.5 9H15M9 15h1.5M13.5 15H15M9 12h0M15 12h0"/></symbol>
+    <symbol id="icon-tidy" viewBox="0 0 24 24"><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M12 6V3M12 21v-3M6 12H3M21 12h-3M10.5 4.5L12 3l1.5 1.5M10.5 19.5L12 21l1.5-1.5M4.5 10.5L3 12l1.5 1.5M19.5 10.5L21 12l-1.5 1.5"/></symbol>
+    <symbol id="icon-restart" viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.2-5.1L5 9M5 4.5V9h4.5"/></symbol>
+    <symbol id="icon-boxes" viewBox="0 0 24 24"><path d="M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM13.5 13.5H20V20h-6.5z"/></symbol>
+    <symbol id="icon-effects" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></symbol>
+    <symbol id="icon-ambience" viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></symbol>
+    <symbol id="icon-gallery" viewBox="0 0 24 24"><path d="M12 3l-4.5 4.5M12 3l4.5 4.5"/><rect x="3.5" y="7.5" width="17" height="13" rx="1.5"/><path d="M7 17l3.5-4 2.5 2.5 2-2 2.5 3.5"/></symbol>
+    <symbol id="icon-turn" viewBox="0 0 24 24"><rect x="4" y="10" width="10" height="10" rx="1.5"/><path d="M10 5h4a5 5 0 0 1 5 5v3M16.5 10.8L19 13.3l2.3-2.5"/></symbol>
+    <symbol id="icon-done" viewBox="0 0 24 24"><path d="M5.5 12.5l4.5 4.5 8.5-10"/></symbol>
+    <symbol id="icon-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3M12 14.5v2"/></symbol>
+  </svg>
+
+  <canvas id="surface" aria-hidden="true"></canvas>
+
+  <header class="hud">
+    <h1 id="gameTitle">Tabletop Jigsaw</h1>
+    <div id="progress" hidden>
+      <span id="counter" role="status"></span>
+      <span class="track"><span id="progressBar"></span></span>
+    </div>
+    <div class="buttons">
+      <button id="peekButton" class="icon-button" type="button" aria-label="Hold to see the finished picture" title="Hold to see the finished picture" hidden><svg aria-hidden="true"><use href="#icon-picture"/></svg></button>
+      <button id="pauseButton" class="icon-button" type="button" aria-label="Pause" title="Pause" hidden><svg aria-hidden="true"><use href="#icon-pause"/></svg></button>
+      <button id="galleryButton" class="icon-button" type="button" aria-label="My gallery" title="My gallery" hidden><svg aria-hidden="true"><use href="#icon-gallery"/></svg></button>
+      <button id="shelfButton" class="icon-button" type="button" aria-label="All puzzles" title="All puzzles" hidden><svg aria-hidden="true"><use href="#icon-boxes"/></svg></button>
+      <button id="menuButton" class="icon-button" type="button" aria-label="Menu" title="Menu"><svg aria-hidden="true"><use href="#icon-menu"/></svg></button>
+    </div>
+  </header>
+
+  <!-- The shelf: script.js adds one box per puzzle. -->
+  <main id="map">
+    <div id="cupboard">
+      <section aria-labelledby="journeyTitle">
+        <h2 id="journeyTitle">The journey</h2>
+        <ol id="journeyRow" class="shelf-row"></ol>
+      </section>
+      <section aria-labelledby="bonusTitle">
+        <h2><span id="bonusTitle">Bonus collection</span><span id="bonusNote"></span></h2>
+        <ol id="bonusRow" class="shelf-row"></ol>
+      </section>
+    </div>
+    <p id="shelfMessage" role="status" hidden></p>
+  </main>
+
+  <!-- Everything the player can drag lives on the table. -->
+  <main id="table" aria-label="Jigsaw table. Drag the pieces into the frame." hidden>
+    <div id="frame" aria-hidden="true"></div>
+    <!-- script.js adds the pieces here. On small screens they wait in the tray. -->
+    <div id="tray" aria-hidden="true" hidden><div id="trayPieces"></div><div id="trayBar"></div></div>
+
+    <div id="frameLight" aria-hidden="true"></div>
+    <canvas id="finishedPicture" aria-hidden="true"></canvas>
+    <div id="sweep" aria-hidden="true"></div>
+    <p id="hint" role="status" hidden></p>
+  </main>
+
+  <!-- Finished puzzles on a wall. script.js adds one frame per puzzle. -->
+  <main id="gallery" hidden>
+    <p id="galleryEmpty">The puzzles you finish will hang here.</p>
+    <ol id="galleryList"></ol>
+  </main>
+
+  <section id="winPanel" class="paper" aria-labelledby="winTitle" hidden>
+    <h2 id="winTitle">Puzzle complete</h2>
+    <p>Your time</p>
+    <p id="winTime" class="big-time"></p>
+    <p id="winBest"></p>
+    <button id="nextButton" class="main-button" type="button">Next puzzle</button>
+    <button id="againButton" class="plain-button" type="button">Play again</button>
+    <button id="winMapButton" class="plain-button" type="button">All puzzles</button>
+  </section>
+
+  <canvas id="confetti" aria-hidden="true"></canvas>
+
+  <dialog id="menu" aria-labelledby="menuTitle">
+    <div class="sheet">
+      <div class="sheet-top">
+        <h2 id="menuTitle">Menu</h2>
+        <button class="icon-button" type="button" data-close aria-label="Close menu" title="Close"><svg aria-hidden="true"><use href="#icon-close"/></svg></button>
+      </div>
+
+      <div id="puzzleOptions">
+        <h3>Puzzle</h3>
+        <button id="edgesButton" class="row" type="button" role="switch" aria-checked="false"><svg aria-hidden="true"><use href="#icon-edges"/></svg>Edges only<span class="switch"></span></button>
+        <button id="tidyButton" class="row" type="button"><svg aria-hidden="true"><use href="#icon-tidy"/></svg>Tidy up loose pieces</button>
+        <button id="restartButton" class="row" type="button"><svg aria-hidden="true"><use href="#icon-restart"/></svg>Start again</button>
+        <button id="mapButton" class="row" type="button"><svg aria-hidden="true"><use href="#icon-boxes"/></svg>All puzzles</button>
+      </div>
+
+      <h3>Sound</h3>
+      <button id="soundButton" class="row" type="button" role="switch"><svg aria-hidden="true"><use href="#icon-effects"/></svg>Effects<span class="switch"></span></button>
+      <button id="musicButton" class="row" type="button" role="switch"><svg aria-hidden="true"><use href="#icon-ambience"/></svg>Ambience<span class="switch"></span></button>
+
+      <h3>Table</h3>
+      <div id="tablePicker" role="group" aria-label="Table">
+        <button type="button" data-table="walnut"><canvas aria-hidden="true"></canvas>Walnut</button>
+        <button type="button" data-table="felt"><canvas aria-hidden="true"></canvas>Dark felt</button>
+        <button type="button" data-table="linen"><canvas aria-hidden="true"></canvas>Pale linen</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="pauseScreen" class="card" aria-labelledby="pauseTitle">
+    <div class="paper">
+      <h2 id="pauseTitle">Paused</h2>
+      <p id="pauseLevel"></p>
+      <p id="pauseTime" class="big-time"></p>
+      <p id="pauseCount"></p>
+      <button class="main-button" type="button" data-close>Continue</button>
+    </div>
+  </dialog>
+
+  <!-- One picture of the gallery, up close -->
+  <dialog id="viewer" class="card" aria-labelledby="viewerName">
+    <div class="paper">
+      <div id="viewerArt"></div>
+      <h2 id="viewerName"></h2>
+      <p id="viewerFacts"></p>
+      <button class="main-button" type="button" data-close>Close</button>
+      <button id="removeButton" class="plain-button" type="button">Remove this photo</button>
+    </div>
+  </dialog>
+
+  <!-- A bonus puzzle: pick the number of pieces and play -->
+  <dialog id="bonusSetup" class="card" aria-labelledby="bonusName">
+    <div class="paper">
+      <div class="sheet-top">
+        <h2 id="bonusName"></h2>
+        <button class="icon-button" type="button" data-close aria-label="Close" title="Close"><svg aria-hidden="true"><use href="#icon-close"/></svg></button>
+      </div>
+      <div id="bonusChoices">
+        <div id="bonusArt"></div>
+        <div>
+          <h3 id="bonusSizesTitle">Pieces</h3>
+          <div id="bonusSizes" role="radiogroup" aria-labelledby="bonusSizesTitle"></div>
+          <button id="bonusTurnButton" class="row" type="button" role="switch" aria-checked="false"><svg aria-hidden="true"><use href="#icon-turn"/></svg>Turned pieces<span class="switch"></span></button>
+          <p id="bonusBest" role="status"></p>
+          <button id="playBonusButton" class="main-button" type="button">Play</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- My puzzle: choose a photo, crop it, and pick the pieces -->
+  <dialog id="photoSetup" class="card" aria-labelledby="photoTitle">
+    <div class="paper">
+      <div class="sheet-top">
+        <h2 id="photoTitle">My puzzle</h2>
+        <button class="icon-button" type="button" data-close aria-label="Close" title="Close"><svg aria-hidden="true"><use href="#icon-close"/></svg></button>
+      </div>
+      <p id="photoMessage" role="alert" hidden></p>
+      <div id="photoSettings" hidden>
+        <div>
+          <canvas id="cropCanvas" tabindex="0" role="img" aria-label="Your photo. Drag it, or use the arrow keys, to choose the part you want."></canvas>
+          <label class="zoom">Zoom<input id="zoomSlider" type="range" min="1" max="4" step="0.01" value="1"></label>
+        </div>
+        <div>
+          <h3 id="sizesTitle">Pieces</h3>
+          <div id="photoSizes" role="radiogroup" aria-labelledby="sizesTitle"></div>
+          <button id="photoTurnButton" class="row" type="button" role="switch" aria-checked="false"><svg aria-hidden="true"><use href="#icon-turn"/></svg>Turned pieces<span class="switch"></span></button>
+          <button id="makePhotoButton" class="main-button" type="button">Make the puzzle</button>
+        </div>
+      </div>
+      <input id="photoInput" type="file" accept="image/*" hidden>
+      <button id="choosePhotoButton" class="main-button" type="button"><!-- the text comes from script.js -->Choose a photo</button>
+      <p class="promise">The photo stays in the browser and is never sent anywhere.</p>
+    </div>
+  </dialog>
+
+  <!-- Used by askPlayer() in place of the browser's own pop-ups. -->
+  <dialog id="question" class="card" aria-labelledby="questionTitle" aria-describedby="questionText">
+    <div class="paper">
+      <h2 id="questionTitle"></h2>
+      <p id="questionText"></p>
+      <button id="questionYes" class="main-button" type="button"></button>
+      <button id="questionNo" class="plain-button" type="button">Keep playing</button>
+    </div>
+  </dialog>
+
+  <script src="script.js"></script>
+</body>
+</html>

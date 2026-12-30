@@ -1,0 +1,839 @@
+/* One palette for everything: deep green, warm cream and a brass accent. */
+:root {
+  --green-dark: #12291f;
+  --green: #1d3f31;
+  --green-soft: #56705f;        /* quiet text on cream */
+  --cream: #f7efde;
+  --cream-dark: #e6d9bd;
+  --brass: #c39a4a;
+  --title-font: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --text-font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", sans-serif;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html, body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;            /* the table never scrolls */
+  overscroll-behavior: none;   /* no pull-to-refresh while dragging */
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;              /* follows the phone's address bar */
+  background: var(--green-dark);
+  color: var(--cream);
+  font: 1rem/1.45 var(--text-font);
+}
+
+h1, h2 { font-family: var(--title-font); font-weight: 600; letter-spacing: .01em; }
+
+button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+button:focus-visible { outline: 3px solid var(--brass); outline-offset: 2px; }
+
+svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---------- Buttons ---------- */
+
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--green-dark);
+  color: var(--cream);
+  box-shadow: 2px 3px 8px rgb(0 0 0 / .35), inset 1px 1px 0 rgb(247 239 222 / .16);
+  transition: background .15s, transform .15s;
+}
+.icon-button:hover { background: var(--green); }
+.icon-button:active { transform: scale(.95); }
+.icon-button svg { width: 24px; height: 24px; }
+
+.main-button {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 18px;
+  border-radius: 10px;
+  background: var(--green);
+  color: var(--cream);
+  font-weight: 600;
+  box-shadow: 2px 3px 7px rgb(18 41 31 / .3), inset 1px 1px 0 rgb(247 239 222 / .2);
+  transition: background .15s;
+}
+.main-button:hover { background: var(--green-dark); }
+
+.plain-button {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 4px;
+  border-radius: 10px;
+  color: var(--green);
+  font-weight: 600;
+  transition: background .15s;
+}
+.plain-button:hover { background: var(--cream-dark); }
+
+/* ---------- Top of the screen ---------- */
+
+.hud {
+  position: relative;
+  z-index: 5;                  /* above the confetti */
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: calc(62px + env(safe-area-inset-top));
+  padding: env(safe-area-inset-top) max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+  pointer-events: none;
+  transition: opacity .2s;
+}
+.hud button { pointer-events: auto; }
+
+/* Out of the way while a piece is held */
+.dragging .hud { opacity: .16; }
+
+.hud h1 {
+  margin: 0;
+  overflow: hidden;
+  font-size: 1.35rem;
+  text-overflow: ellipsis;
+  text-shadow: 1px 2px 5px rgb(0 0 0 / .45);
+  white-space: nowrap;
+}
+[data-table="linen"] .hud h1:not(.on-wall),
+[data-table="linen"] #map h2 { color: var(--green-dark); text-shadow: none; }
+
+.buttons { display: flex; gap: 10px; margin-left: auto; }
+
+#peekButton { touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+
+#progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 46px;
+  padding: 0 18px;
+  border-radius: 23px;
+  background: var(--green-dark);
+  box-shadow: 2px 3px 8px rgb(0 0 0 / .35), inset 1px 1px 0 rgb(247 239 222 / .16);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.track { width: 110px; height: 4px; overflow: hidden; border-radius: 2px; background: rgb(247 239 222 / .2); }
+#progressBar {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--brass);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform .4s ease-out;
+}
+
+/* ---------- The shelf: two rows of puzzle boxes ---------- */
+
+#map {
+  /* The boxes are as big as possible while both rows still fit on the screen.
+     276px is everything that is not a box: buttons, titles, planks and rims. */
+  --box: clamp(120px, (100dvh - 276px) / 2.8, 330px);
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: hidden auto;
+  padding: 0 max(14px, env(safe-area-inset-right)) 14px max(14px, env(safe-area-inset-left));
+}
+
+/* The cupboard: a green back wall inside a wooden frame */
+#cupboard {
+  flex: none;
+  width: 100%;
+  max-width: calc(var(--columns) * var(--box) * 1.36 + 28px);
+  margin: auto;
+  overflow: clip;                /* falling paper must not make the page scroll */
+  border: 12px solid #5b3a24;
+  border-bottom: 0;
+  border-radius: 6px;
+  background: linear-gradient(100deg, #2c5745, var(--green) 45%, var(--green-dark));
+  box-shadow: 8px 14px 30px rgb(0 0 0 / .5), inset 1px 1px 0 rgb(255 226 180 / .2);
+}
+#cupboard section { position: relative; box-shadow: inset 12px 14px 22px rgb(0 0 0 / .4); }
+
+/* The plank: a lit top edge and the wooden front. The boxes stand on it. */
+#cupboard section::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 54px;
+  border-top: 7px solid #a9774a;
+  background: linear-gradient(rgb(255 220 170 / .16), rgb(0 0 0 / .28)), var(--wood) 0 / 2600px;
+}
+#cupboard section + section::before { background-position: 0, -500px 0; }
+
+#cupboard h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 14px;
+  margin: 0;
+  padding: 7px 22px 0;
+  font-size: 1.2rem;
+  line-height: 1.35;
+  text-shadow: 1px 2px 4px rgb(0 0 0 / .5);
+}
+#bonusNote { color: var(--cream-dark); font: .88rem var(--text-font); letter-spacing: 0; }
+
+.shelf-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(var(--place, 0px), 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.shelf-row li { display: flex; min-width: 0; padding: 8px 7% 0; }
+
+/* More boxes than fit beside each other: the row scrolls sideways */
+.many .shelf-row { --place: calc(var(--box) * 1.2); overflow: auto hidden; scrollbar-width: thin; scrollbar-color: var(--brass) transparent; }
+
+.level {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;     /* every box stands on the board */
+  width: 100%;
+  padding: 0;
+  color: var(--cream);
+}
+.level:disabled { cursor: default; }
+.level:focus-visible { outline: none; }
+.level:focus-visible .box { outline: 3px solid var(--brass); outline-offset: 4px; }
+
+.box {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: calc(100% - var(--depth));
+  max-width: var(--box);
+  aspect-ratio: 1000 / var(--tall);
+  margin-right: var(--depth);
+  border-radius: 3px 1px 1px 3px;
+  background: linear-gradient(rgb(10 14 30 / .24), rgb(10 14 30 / .3)), var(--spine);
+  box-shadow: calc(var(--depth) + 7px) 3px 13px 1px rgb(0 0 0 / .5);
+  transform-origin: 50% 100%;
+  transition: transform .2s ease-out;
+}
+.level:hover:enabled .box { transform: translateY(-5px); }
+.level:active:enabled .box { transform: scale(.985); }
+.level.locked .box { transform: none; }
+
+/* The right side of the box, turned away from the light */
+.box::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 100%;
+  width: var(--depth);
+  background: linear-gradient(90deg, rgb(8 10 20 / .45), rgb(8 10 20 / .7)), var(--spine);
+  clip-path: polygon(0 0, 100% 2%, 100% 98.5%, 0 100%);
+}
+.level:disabled .box::after { background: linear-gradient(90deg, #7c5a3a, #5d412b); }
+
+.preview { display: block; aspect-ratio: 1; margin: 5px 5px 0; background: var(--cream-dark); }
+.box canvas { display: block; width: 100%; height: 100%; }
+.lid {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 3px;
+  overflow: hidden;
+  font-size: .85rem;
+  line-height: 1.25;
+}
+.lid .name { font: 600 clamp(.95rem, var(--box) * .102, 1.5rem)/1.2 var(--title-font); }
+
+/* Light on the lid's rim, over the picture and the paper */
+.box::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 1px 1px 0 rgb(255 250 235 / .5), inset -1px -2px 1px rgb(0 0 0 / .35);
+  pointer-events: none;
+}
+
+.wrapping, .ribbon { position: absolute; inset: 0; }
+.wrapping canvas { position: absolute; inset: 0; border-radius: inherit; }
+.tag {
+  position: absolute;
+  top: 60%;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px 5px 8px;
+  border-radius: 4px;
+  background: var(--cream);
+  color: var(--green-dark);
+  font-size: .85rem;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 2px 3px 5px rgb(40 20 5 / .45);
+  transform: translateX(-50%) rotate(-3deg);
+}
+.tag .lock { width: 17px; height: 17px; }
+.present .tag {
+  top: 64%;
+  width: max-content;
+  max-width: 94%;
+  padding: 6px 9px;
+  font: 600 clamp(.92rem, var(--box) * .098, 1.4rem)/1.2 var(--title-font);
+  text-align: center;
+  white-space: normal;
+}
+
+/* The side of the box is wrapped too */
+.present::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 100%;
+  width: var(--depth);
+  background: linear-gradient(90deg, rgb(8 10 20 / .4), rgb(8 10 20 / .65)), var(--paper);
+  clip-path: polygon(0 0, 100% 2%, 100% 98.5%, 0 100%);
+}
+.present.torn::after { display: none; }
+
+/* A brass seal on finished bonus boxes */
+.badge {
+  position: absolute;
+  z-index: 2;
+  top: -7px;
+  right: -7px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 2px solid #8a6829;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #f3dfa2, #d3ab58 45%, #a57f38);
+  color: #3a2a10;
+  box-shadow: 2px 3px 5px rgb(0 0 0 / .45), inset 0 0 0 2px rgb(255 245 210 / .4);
+}
+.badge svg { width: 19px; height: 19px; stroke-width: 2.6; }
+
+/* The lamp and the plant */
+.ornament { align-items: flex-end; justify-content: center; }
+.ornament canvas { width: 92%; max-width: calc(var(--box) * .95); margin-bottom: 47px; }
+
+/* The label on the front of the shelf */
+.best {
+  display: grid;
+  place-items: center;
+  min-height: 30px;
+  margin: 13px 0 11px;
+  padding: 1px 10px;
+  border: 2px solid var(--brass);
+  border-radius: 4px;
+  background: var(--cream);
+  color: var(--green-dark);
+  font-size: .88rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 1px 2px 4px rgb(0 0 0 / .4);
+}
+.level:disabled .best { background: var(--cream-dark); color: #3f5748; }
+.level.locked .best { visibility: hidden; }        /* a present only shows its name */
+
+/* Small screens: each row scrolls sideways, and part of the next box shows
+   that there is more. --shown is how many boxes fit beside each other. */
+@media (max-width: 1000px) {
+  #map { --shown: 3.4; padding: 0 0 12px; }
+  #cupboard { max-width: none; border-right: 0; border-left: 0; border-radius: 0; }
+  .shelf-row, .many .shelf-row {
+    --place: calc((100vw - 14px) / var(--shown));
+    overflow: auto hidden;
+    overscroll-behavior-x: contain;
+    padding-left: 14px;
+    scrollbar-width: none;
+  }
+  .shelf-row li { padding: 8px 5% 0; }
+}
+@media (min-width: 561px) and (max-width: 1000px) and (orientation: portrait) { #map { --shown: 2.6; } }
+@media (max-width: 560px) {
+  #map { --shown: 1.85; }
+  .track { width: 60px; }
+}
+@media (max-height: 460px) {          /* phones on their side: scroll down to the second row */
+  #map { --box: 150px; }
+}
+@media (max-height: 460px) and (max-width: 1000px) { #map { --shown: 4.4; } }
+
+/* ---------- Gallery: finished puzzles on a wall ---------- */
+
+#gallery {
+  flex: 1;
+  min-height: 0;
+  margin-top: calc(-62px - env(safe-area-inset-top));      /* the wall reaches behind the buttons */
+  padding: calc(84px + env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) 32px max(24px, env(safe-area-inset-left));
+  overflow: hidden auto;
+  background:
+    radial-gradient(ellipse 90% 70% at 22% 0, rgb(255 236 200 / .2), transparent),
+    repeating-linear-gradient(90deg, rgb(255 255 255 / .025) 0 26px, transparent 26px 52px),
+    linear-gradient(#2c5745, var(--green) 55%, var(--green-dark));
+}
+/* Thin scroll bars in the game's own colours */
+#gallery, #map, .paper { scrollbar-width: thin; scrollbar-color: var(--brass) transparent; }
+
+#galleryEmpty { margin: 18vh auto; font: 1.25rem var(--title-font); text-align: center; }
+
+#galleryList {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(215px, 250px));
+  justify-content: center;
+  gap: 30px 26px;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0;
+  list-style: none;
+}
+.hung {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  padding: 0;
+  transform-origin: 50% 0;                                  /* it swings on its nail */
+}
+.hung:focus-visible { outline-offset: 6px; }
+
+/* The nail and the two wires down to the frame */
+.wire {
+  position: relative;
+  width: 96px;
+  height: 26px;
+  background:
+    linear-gradient(to bottom right, transparent calc(50% - 1px), #b9a27a 50%, transparent calc(50% + 1px)) right / 50% 100% no-repeat,
+    linear-gradient(to bottom left, transparent calc(50% - 1px), #b9a27a 50%, transparent calc(50% + 1px)) left / 50% 100% no-repeat;
+}
+.wire::before {
+  content: "";
+  position: absolute;
+  top: -4px;
+  left: calc(50% - 4px);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #f3dca6, var(--brass) 60%, #7d5f28);
+  box-shadow: 2px 3px 3px rgb(0 0 0 / .4);
+}
+.picture-frame {
+  width: 100%;
+  max-width: 230px;
+  padding: 13px;                                            /* the cream mat around the picture */
+  border: 11px solid;
+  border-color: #96683f #57361e #452a17 #845834;            /* lit from the top left, like the table's frame */
+  border-radius: 3px;
+  background: var(--cream);
+  box-shadow: 8px 13px 22px rgb(0 0 0 / .5), 2px 3px 4px rgb(0 0 0 / .4), inset 2px 3px 6px rgb(40 22 8 / .5);
+  transition: transform .2s ease-out;
+}
+.hung:hover .picture-frame { transform: translateY(-3px); }
+.art { display: block; width: 100%; aspect-ratio: 1; box-shadow: 0 0 0 1px rgb(60 40 20 / .35); }
+
+.plate {
+  display: grid;
+  margin-top: 14px;
+  padding: 6px 14px 7px;
+  border-radius: 3px;
+  background: linear-gradient(120deg, #ecd6a0, #cfa95c);
+  color: #2b1f0c;
+  font-size: .85rem;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 2px 3px 6px rgb(0 0 0 / .4), inset 1px 1px 0 rgb(255 250 230 / .6);
+}
+.plate .name { font: 600 1.05rem/1.25 var(--title-font); }
+
+/* The finished picture on its way from the table to the wall */
+.flying { position: fixed; z-index: 4; transform-origin: 0 0; pointer-events: none; box-shadow: 8px 14px 26px rgb(0 0 0 / .45); }
+
+/* Right after a win, keep room for the panel */
+#gallery.celebrating { padding-right: 310px; }
+
+@media (max-width: 560px) {
+  #gallery { padding-right: 14px; padding-left: 14px; }
+  #galleryList { grid-template-columns: repeat(2, 1fr); gap: 24px 14px; }
+  .picture-frame { padding: 8px; border-width: 8px; }
+  .plate { padding: 5px 8px 6px; font-size: .8rem; }
+  .plate .name { font-size: .95rem; }
+}
+@media (orientation: portrait) {
+  #gallery.celebrating { padding-right: 24px; padding-bottom: 330px; }
+}
+
+/* ---------- Dialogs ---------- */
+
+dialog {
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--green-dark);
+}
+dialog::backdrop { background: rgb(10 24 18 / .62); animation: appear .2s ease-out; }
+dialog.closing::backdrop { opacity: 0; transition: opacity .15s; }
+
+.paper {
+  width: 290px;
+  max-width: calc(100vw - 32px);
+  padding: 26px 24px 18px;
+  border-radius: 16px;
+  background: var(--cream);
+  color: var(--green-dark);
+  box-shadow: 7px 12px 34px rgb(0 0 0 / .45), inset 1px 1px 0 #fffaf0;
+  text-align: center;
+}
+.paper h2 { margin: 0 0 8px; font-size: 1.55rem; line-height: 1.2; }
+.paper p { margin: 0; color: var(--green-soft); }
+.paper .big-time {
+  color: var(--green-dark);
+  font: 600 2.7rem/1.25 var(--title-font);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+dialog.card { margin: auto; overflow: visible; }
+
+#viewer .paper { width: min(94vw, 100dvh - 210px, 660px); min-width: 270px; padding: 16px 16px 10px; }
+#viewerArt { margin-bottom: 12px; }
+#viewerArt > * { display: block; width: 100%; aspect-ratio: 1; border-radius: 4px; }
+#viewer h2 { margin-bottom: 2px; }
+#viewer .main-button { margin-top: 12px; }
+
+/* A bonus puzzle */
+#bonusSetup .paper { width: 320px; max-height: calc(100dvh - 20px); overflow-y: auto; padding: 14px 18px; }
+#bonusSetup .sheet-top { margin-bottom: 10px; }
+#bonusSetup h2 { margin: 0; text-align: left; }
+#bonusSetup h3 { margin: 10px 0 6px; font-size: .95rem; font-weight: 600; text-align: left; }
+#bonusSetup .row { min-height: 46px; margin-top: 8px; }
+#bonusSetup .main-button { margin-top: 10px; }
+#bonusArt canvas { display: block; width: 100%; border-radius: 6px; box-shadow: 2px 3px 8px rgb(18 41 31 / .35); }
+@media (max-height: 640px) and (min-width: 600px) {      /* picture on the left, choices on the right */
+  #bonusSetup .paper { width: 570px; }
+  #bonusChoices { display: grid; grid-template-columns: minmax(0, calc(100dvh - 110px)) 268px; justify-content: center; gap: 18px; align-items: center; }
+}
+
+/* My puzzle */
+#photoSetup .paper { width: 340px; max-height: calc(100dvh - 20px); overflow-y: auto; padding: 16px 20px 14px; }
+#photoSetup .sheet-top { margin-bottom: 10px; }
+#photoSetup h2 { margin: 0; }
+#photoSetup h3 { margin: 10px 0 6px; font-size: .95rem; font-weight: 600; text-align: left; }
+#photoSetup .main-button { margin-top: 12px; }
+#photoSetup .row { min-height: 46px; margin-top: 8px; }
+#photoMessage { margin-bottom: 10px; padding: 9px 12px; border-left: 4px solid var(--brass); border-radius: 6px; background: var(--cream-dark); color: var(--green-dark); text-align: left; }
+#photoSetup .promise { margin-top: 10px; font-size: .88rem; }
+#cropCanvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 6px;
+  cursor: move;
+  touch-action: none;
+  box-shadow: 2px 3px 8px rgb(18 41 31 / .35);
+}
+#cropCanvas:focus-visible { outline: 3px solid var(--brass); outline-offset: 2px; }
+.zoom { display: flex; align-items: center; gap: 12px; min-height: 44px; font-weight: 600; }
+.zoom input { flex: 1; min-width: 0; height: 44px; margin: 0; appearance: none; -webkit-appearance: none; background: none; cursor: pointer; }
+.zoom input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: #a9ac98; }
+.zoom input::-moz-range-track { height: 4px; border-radius: 2px; background: #a9ac98; }
+.zoom input::-webkit-slider-thumb { width: 24px; height: 24px; margin-top: -10px; border: 0; border-radius: 50%; appearance: none; -webkit-appearance: none; background: var(--brass); box-shadow: 1px 2px 4px rgb(0 0 0 / .4); }
+.zoom input::-moz-range-thumb { width: 24px; height: 24px; border: 0; border-radius: 50%; background: var(--brass); box-shadow: 1px 2px 4px rgb(0 0 0 / .4); }
+.zoom input:focus-visible { outline: 3px solid var(--brass); outline-offset: -8px; border-radius: 22px; }
+#photoSizes, #bonusSizes { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
+#bonusSizes { grid-template-columns: repeat(5, 1fr); }
+#photoSizes button, #bonusSizes button { min-width: 44px; min-height: 44px; padding: 0; border-radius: 8px; background: var(--cream-dark); font-weight: 600; }
+#photoSizes button[aria-checked="true"], #bonusSizes button[aria-checked="true"] { background: var(--green); color: var(--cream); }
+
+@media (max-width: 370px) { #photoSizes { grid-template-columns: repeat(3, 1fr); } }
+@media (max-height: 800px) and (min-width: 660px) {      /* photo on the left, choices on the right */
+  #photoSetup .paper:has(#photoSettings:not([hidden])) { width: 650px; }
+  #photoSettings { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: center; }
+  #photoSettings > div:first-child { max-width: calc(100dvh - 210px); min-width: 170px; margin: 0 auto; width: 100%; }
+}
+
+#menu { height: 100%; margin: 0 0 0 auto; }
+.sheet {
+  width: 330px;
+  max-width: 100vw;
+  height: 100%;
+  overflow-y: auto;
+  padding: max(16px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) 18px;
+  background: var(--cream);
+  box-shadow: -6px 0 30px rgb(0 0 0 / .4);
+}
+.sheet-top { display: flex; align-items: center; justify-content: space-between; }
+.sheet h2 { margin: 0 8px; font-size: 1.6rem; }
+.sheet h3 { margin: 18px 8px 4px; color: var(--green-soft); font-size: .92rem; font-weight: 600; }
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 50px;
+  padding: 0 8px;
+  border-radius: 10px;
+  text-align: left;
+  transition: background .15s;
+}
+.row:hover { background: var(--cream-dark); }
+.row svg { flex: none; width: 24px; height: 24px; color: var(--green); }
+
+.switch {
+  position: relative;
+  flex: none;
+  width: 46px;
+  height: 26px;
+  margin-left: auto;
+  border-radius: 13px;
+  background: #a9ac98;
+  transition: background .18s;
+}
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fffaf0;
+  box-shadow: 1px 1px 3px rgb(0 0 0 / .35);
+  transition: transform .18s ease-out;
+}
+[aria-checked="true"] .switch { background: var(--green); }
+[aria-checked="true"] .switch::after { transform: translateX(20px); background: var(--brass); }
+
+#tablePicker { display: flex; justify-content: space-between; padding-top: 6px; }
+#tablePicker button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 92px;
+  padding: 6px 0;
+  border-radius: 10px;
+  font-size: .92rem;
+}
+#tablePicker canvas { width: 56px; height: 56px; border-radius: 50%; box-shadow: 2px 3px 7px rgb(0 0 0 / .35); }
+#tablePicker button[aria-pressed="true"] canvas { outline: 3px solid var(--brass); outline-offset: 3px; }
+#tablePicker button[aria-pressed="true"] { font-weight: 600; }
+
+/* ---------- Table and frame ---------- */
+
+#table {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  touch-action: none;          /* a finger drags pieces, not the page */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+#table.can-grab { cursor: grab; }
+#table.grabbing { cursor: grabbing; }
+
+#surface {
+  position: fixed;
+  z-index: -1;                 /* behind the level map and the table */
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* script.js sets left, top, width, height and border-width. */
+#frame {
+  position: absolute;
+  box-sizing: content-box;     /* width and height are the inside of the frame */
+  border: 14px solid;
+  border-color: #96683f #57361e #452a17 #845834;   /* lit from the top left */
+  border-radius: 5px;
+  background: #bfa983;
+  background-clip: padding-box;
+  box-shadow:
+    7px 11px 24px rgb(0 0 0 / .5),
+    2px 3px 5px rgb(0 0 0 / .4),
+    0 0 0 1px #2e1b0e,
+    inset 0 0 0 1px rgb(40 22 10 / .75),
+    inset 5px 7px 14px rgb(40 22 8 / .6);
+}
+
+/* ---------- Pieces ----------
+   .group      moves around the table
+     .lift       grows and tilts while the group is held
+       .soft       wide, soft shadow of a lifted group
+       .shadows    small shadow of a group lying on the table
+       .sides      the thickness of the cardboard
+       .faces      the pieces themselves
+   script.js (section 7) moves all of these, so there are no transitions here. */
+
+.group, .lift, .soft, .shadows, .sides, .faces {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;        /* script.js finds pieces by their real shape */
+}
+
+.group canvas { position: absolute; }
+
+/* Loose pieces on small screens: a shallow lined tray that scrolls */
+#tray {
+  position: absolute;
+  z-index: 2;                  /* under the loose pieces on the table */
+  border-left: 3px solid #96683f;
+  background: linear-gradient(150deg, #234a3a, var(--green-dark));
+  box-shadow: 0 -3px 12px rgb(0 0 0 / .4), inset 6px 7px 14px rgb(0 0 0 / .5);
+  overflow-y: clip;
+}
+#tray.across { border: 0; border-top: 3px solid #96683f; overflow: visible; }
+#trayPieces { position: absolute; width: 0; height: 0; will-change: transform; }
+#trayBar { position: absolute; z-index: 1000; top: 0; right: 3px; width: 4px; height: 4px; border-radius: 2px; background: var(--brass); opacity: .85; pointer-events: none; }
+#tray.across #trayBar { top: auto; right: auto; bottom: 3px; left: 0; }
+
+/* Only needed while a group is lifted. Hiding it saves work on slow phones. */
+.soft { display: none; }
+.moving .soft { display: block; }
+
+/* Only groups in motion get their own graphics layers, to save memory. */
+.group.moving, .moving .lift, .moving .sides, .moving .faces { will-change: transform; }
+.moving .soft, .moving .shadows { will-change: transform, opacity; }
+
+/* The light that runs along a joined edge */
+#frameLight { position: absolute; z-index: 2; width: 0; height: 0; pointer-events: none; }
+.seam-light {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  fill: none;
+  stroke: #fffbe8;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+#hint, #shelfMessage {
+  position: absolute;
+  z-index: 1000000;
+  bottom: 14px;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  margin: 0;
+  padding: 11px 20px;
+  border-radius: 23px;
+  background: var(--green-dark);
+  box-shadow: 2px 3px 10px rgb(0 0 0 / .4);
+  text-align: center;
+  pointer-events: none;
+  transform: translateX(-50%);
+  animation: appear .25s ease-out;
+}
+#shelfMessage { position: fixed; bottom: max(20px, env(safe-area-inset-bottom)); }
+
+/* ---------- Finishing ---------- */
+
+/* The uncut picture fades in over the pieces, so the cut lines fade away. */
+#finishedPicture {
+  position: absolute;
+  z-index: 2;
+  opacity: 0;
+  pointer-events: none;
+}
+#finishedPicture.show { opacity: 1; transition: opacity 1.2s ease-in-out .35s; }
+#finishedPicture.intro { z-index: 999999; }
+
+/* A band of light that crosses the finished picture once */
+#sweep { position: absolute; z-index: 3; overflow: hidden; visibility: hidden; pointer-events: none; }
+#sweep::before {
+  content: "";
+  position: absolute;
+  inset: -20% 0;
+  background: linear-gradient(105deg, transparent 30%, rgb(255 244 214 / .25) 42%, rgb(255 250 235 / .75) 50%, rgb(255 244 214 / .25) 58%, transparent 70%);
+  transform: translateX(-100%);
+}
+#sweep.run { visibility: visible; }
+#sweep.run::before { animation: sweep 1.3s ease-in-out both; }
+/* While the picture button is held, the picture covers everything on the table. */
+#finishedPicture.peek { z-index: 999999; opacity: 1; transition: opacity .15s ease-out; }
+
+#confetti {
+  position: fixed;
+  z-index: 3;                  /* under the buttons and the win panel */
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* Beside the gallery wall, or below it on tall screens */
+#winPanel {
+  position: fixed;
+  z-index: 6;
+  top: 50%;
+  right: max(28px, env(safe-area-inset-right));
+  width: 250px;
+  padding: 20px 20px 10px;
+  translate: 0 -50%;
+  animation: rise .45s ease-out;
+}
+#winPanel .main-button { margin-top: 12px; }
+#winPanel .plain-button { margin-top: 2px; }
+@media (orientation: portrait) {
+  #winPanel { top: auto; right: auto; bottom: max(18px, env(safe-area-inset-bottom)); left: 50%; width: 290px; padding: 16px 20px 8px; translate: -50% 0; }
+}
+@media (max-height: 460px) {
+  #winPanel { padding: 10px 16px 4px; }
+  #winPanel .big-time { font-size: 1.8rem; }
+  #winPanel h2 { margin: 0; font-size: 1.25rem; }
+  #winPanel .main-button { margin-top: 6px; }
+  #winPanel .plain-button { margin-top: 0; }
+}
+
+@keyframes appear { from { opacity: 0; } }
+@keyframes sweep { to { transform: translateX(100%); } }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .box, .icon-button, .picture-frame, .switch::after, #progressBar { transition: none; }
+  #finishedPicture.show { transition: opacity .3s; }
+  #winPanel { animation: appear .25s ease-out; }
+}
